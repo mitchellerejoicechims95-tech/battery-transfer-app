@@ -1,9 +1,21 @@
 import random
 import string
 import time
+import json
+import os
 
-users = {}  # database
+FILE_NAME = "users.json"
+users = {}
 current_user = None
+
+# Load users when app starts
+if os.path.exists(FILE_NAME):
+    with open(FILE_NAME, "r") as f:
+        users = json.load(f)
+
+def save_users():
+    with open(FILE_NAME, "w") as f:
+        json.dump(users, f, indent=4)
 
 def popup(title, message):
     print("\n" + "="*40)
@@ -21,6 +33,10 @@ def sign_up():
     print("\n--- SIGN UP ---")
     username = input("Username: ")
     phone_email = input("Phone/Email: ")
+    
+    if phone_email in users:
+        popup("ERROR", "This phone/email already registered!")
+        return
     
     while True:
         password = input("Password (min 6 chars): ")
@@ -44,6 +60,7 @@ def sign_up():
         "battery": 100,
         "history": []
     }
+    save_users() # SAVE HERE
     popup("CONGRATULATIONS!", 
           f"Sign up successful! \nYou can now:\n1. Send % to friends\n2. Request %\n3. View History\nYour Code: {user_code}\nSave this code!")
 
@@ -63,13 +80,11 @@ def login():
     popup("ERROR", "Login failed. Check password")
     return False
 
-def find_user_by_code(code):
-    for key, val in users.items():
-        if val["user_code"] == code:
-            return key, val
-    return None, None
+# ... keep the rest of send_request, show_history, find_user_by_code same ...
+# BUT add save_users() after battery changes
 
 def send_request():
+    global users
     user = users[current_user]
     popup("NEW REQUEST", "Let's send a request 🔋")
     opp_code = input("Put opponent code: ")
@@ -86,8 +101,6 @@ def send_request():
         return
     
     popup("REQUEST SENT", f"Sending request of {amount}% to {opp_user['username']}...")
-    
-    # Acceptor side
     popup("INCOMING REQUEST", f"PA is requesting {amount}% from you")
     
     if opp_user["battery"] >= amount:
@@ -100,7 +113,6 @@ def send_request():
         popup("LOW BATTERY", f"You only have {opp_user['battery']}%")
         sent_amount = int(input("Choose amount you have: "))
     
-    # Back to requester - THE BRACKET PART
     if sent_amount < amount:
         popup("OFFER RECEIVED", 
               f">>the user Does not have the amount you requested thanks\nclick to receive {sent_amount}% \nor \nclick x to reject %<<<")
@@ -122,6 +134,13 @@ def send_request():
         opp_transaction = f"Sent {final_amount}% to {user['username']}"
         user["history"].append(transaction)
         opp_user["history"].append(opp_transaction)
+        save_users() # SAVE HERE TOO
+
+def find_user_by_code(code):
+    for key, val in users.items():
+        if val["user_code"] == code:
+            return key, val
+    return None, None
 
 def show_history():
     user = users[current_user]
@@ -131,7 +150,6 @@ def show_history():
     for i, h in enumerate(user["history"], 1):
         print(f"{i}. {h}")
 
-# MAIN MENU WITH WELCOME
 popup("WELCOME TO BATTERY TRANSFER APP", "The app where you can trade battery % with friends 🔋")
 
 while True:
